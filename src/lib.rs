@@ -9,9 +9,26 @@
 //!
 //! - Batch mode computation for historical data analysis
 //! - Stream mode computation for real-time factor calculation
+//! - Stream state serialization and restoration (checkpoint/resume) via `StreamContext`
 //! - Thread-safe executors with single-thread and multi-thread support
 //! - Memory-safe buffer management
 //! - Support for both single and double precision floating point data
+//!
+//! ## Setup
+//!
+//! Install KunQuant with pip into an active virtual environment (venv or conda), or use the
+//! repository's `./kunquant-env`, then build and test with Cargo:
+//!
+//! ```text
+//! pip install KunQuant
+//! cargo build
+//! cargo test
+//! ```
+//!
+//! The build script detects KunRuntime from the active Python environment and embeds its
+//! runtime path. Override discovery with `KUNQUANT_LIB_DIR` or `KUNQUANT_PYTHON`. Downstream
+//! binaries can use `DEP_KUNRUNTIME_LIB_DIR` to embed their own runtime path; see the README's
+//! "Using kunquant_rs from your own binary" section for an example.
 //!
 //! ## Example
 //!
@@ -39,6 +56,32 @@
 //!     Ok(())
 //! }
 //! ```
+//!
+//! ## Stream state checkpoint
+//!
+//! State data uses KunQuant's raw format without metadata. Restore it with the same factor module,
+//! the same `num_stocks`, and a compatible KunQuant version; mismatches may not be detected.
+//!
+//! ```rust,no_run
+//! use kunquant_rs::{Executor, Library, Result, StreamContext};
+//!
+//! fn main() -> Result<()> {
+//!     let executor = Executor::single_thread()?;
+//!     let library = Library::load("path/to/stream_factor.so")?;
+//!     let module = library.get_module("stream_factor")?;
+//!     let num_stocks = 16;
+//!     let stream = StreamContext::new(&executor, &module, num_stocks)?;
+//!
+//!     stream.serialize_states_to_file("state.bin")?;
+//!     let _restored_file =
+//!         StreamContext::from_state_file(&executor, &module, num_stocks, "state.bin")?;
+//!
+//!     let state_bytes = stream.serialize_states()?;
+//!     let _restored_memory =
+//!         StreamContext::from_state_bytes(&executor, &module, num_stocks, &state_bytes)?;
+//!     Ok(())
+//! }
+//! ```
 
 pub mod batch;
 pub mod buffer;
@@ -49,7 +92,7 @@ pub mod library;
 pub mod stream;
 
 // Re-export main types for convenience
-pub use batch::{BatchParams, run_graph};
+pub use batch::{run_graph, BatchParams};
 pub use buffer::BufferNameMap;
 pub use error::{KunQuantError, Result};
 pub use executor::Executor;

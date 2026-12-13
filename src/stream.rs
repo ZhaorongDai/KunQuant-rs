@@ -111,6 +111,7 @@ impl<'a> StreamContext<'a> {
     ///
     /// Uses `kunCreateStreamEx` with `KUN_INIT_FILE` to restore internal buffers
     /// and operator states previously saved by [`StreamContext::serialize_states_to_file`].
+    /// Restore with the same factor module and `num_stocks` used to save the state.
     ///
     /// # Arguments
     ///
@@ -145,6 +146,7 @@ impl<'a> StreamContext<'a> {
     ///
     /// Uses `kunCreateStreamEx` with `KUN_INIT_MEMORY` to restore internal buffers
     /// and operator states previously saved by [`StreamContext::serialize_states`].
+    /// Restore with the same factor module and `num_stocks` used to save the state.
     ///
     /// # Arguments
     ///

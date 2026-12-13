@@ -76,6 +76,32 @@ run_graph(&executor, &module, &buffers, &params)?;
 println!("Results: {:?}", output_data);
 ```
 
+### Saving and restoring stream state
+
+```rust
+use kunquant_rs::{Executor, Library, Result, StreamContext};
+
+fn main() -> Result<()> {
+    let executor = Executor::single_thread()?;
+    let library = Library::load("path/to/stream_factor.so")?;
+    let module = library.get_module("stream_factor")?;
+    let num_stocks = 16;
+    let stream = StreamContext::new(&executor, &module, num_stocks)?;
+
+    stream.serialize_states_to_file("state.bin")?;
+    let _restored_file =
+        StreamContext::from_state_file(&executor, &module, num_stocks, "state.bin")?;
+
+    let state_bytes = stream.serialize_states()?;
+    let _restored_memory =
+        StreamContext::from_state_bytes(&executor, &module, num_stocks, &state_bytes)?;
+    Ok(())
+}
+```
+
+State data uses KunQuant's raw format without metadata. Restore it with the same factor module, the
+same `num_stocks`, and a compatible KunQuant version; mismatches may not be detected.
+
 ## API Documentation
 
 ### Core Types
@@ -133,6 +159,8 @@ The library follows a layered architecture:
 - Requires KunQuant C library to be installed and accessible
 - Factor libraries must be pre-compiled using the Python interface
 - Streaming factors require special compilation with `output_layout="STREAM"`
+- Stream state uses KunQuant's raw format without metadata. Restore requires the same factor module,
+  the same `num_stocks`, and a compatible KunQuant version; mismatches may not be detected.
 
 ## Contributing
 
