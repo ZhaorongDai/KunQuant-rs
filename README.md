@@ -22,32 +22,32 @@ KunQuant-rs provides safe Rust bindings for [KunQuant](https://github.com/Menook
 
 ### Dependencies
 
-This project depends on the `KunRuntime` library. Follow these steps to ensure proper linking:
+Install KunQuant in an active virtual environment (venv or conda), or use the repository's `./kunquant-env`:
 
-#### Linking `libKunRuntime.so`
+```bash
+pip install KunQuant
+cargo build
+cargo test
+```
 
-1. **Compile with explicit library path**:
-   ```bash
-   cargo rustc -- -L /path/to/KunQuant/runner
-   ```
-   Replace `/path/to/KunQuant/runner` with the actual path to `libKunRuntime.so`.
+Test factor libraries are generated automatically when needed.
 
-2. **Permanent configuration via `KUNQUANT_LIB_DIR` or `RUSTFLAGS`**:
-   ```bash
-   export KUNQUANT_LIB_DIR=/path/to/KunQuant/runner
-   cargo build
-   ```
-   Or using `RUSTFLAGS`:
-   ```bash
-   export RUSTFLAGS="-L /path/to/KunQuant/runner"
-   cargo build
-   ```
+### Overrides
 
-3. **Runtime configuration**:
-   Ensure the library is available at runtime by setting `LD_LIBRARY_PATH`:
-   ```bash
-   export LD_LIBRARY_PATH=/path/to/KunQuant/runner:$LD_LIBRARY_PATH
-   ```
+- `KUNQUANT_LIB_DIR`: directory containing the KunRuntime library.
+- `KUNQUANT_PYTHON`: Python interpreter used to locate KunQuant and generate test factors.
+
+### Using kunquant_rs from your own binary
+
+Add this build script to your binary so it can locate KunRuntime at runtime without `LD_LIBRARY_PATH`:
+
+```rust
+fn main() {
+    if let Ok(dir) = std::env::var("DEP_KUNRUNTIME_LIB_DIR") {
+        println!("cargo:rustc-link-arg=-Wl,-rpath,{dir}");
+    }
+}
+```
 
 ### Basic Usage
 
@@ -98,11 +98,13 @@ println!("Results: {:?}", output_data);
 
 ## Testing
 
-Run tests with the provided script that sets up the correct library path:
+Run the test suite with:
 
 ```bash
-./run_tests.sh
+cargo test
 ```
+
+Test factor libraries are generated automatically when needed.
 
 ## Architecture
 
@@ -134,7 +136,7 @@ The library follows a layered architecture:
 
 ## Contributing
 
-1. Ensure all tests pass: `./run_tests.sh`
+1. Ensure all tests pass: `cargo test`
 2. Add tests for new functionality
 3. Follow Rust naming conventions and safety guidelines
 4. Document public APIs

@@ -1,22 +1,17 @@
+mod common;
+
 use kunquant_rs::{Executor, KunQuantError, Library, Result, StreamContext};
-use std::path::Path;
 
 const NUM_STOCKS_ALIGNED: usize = 64;
 const NUM_STOCKS_UNALIGNED: usize = 63;
 
 #[test]
 fn test_stream_creation_only() -> Result<()> {
-    // Check if streaming test library exists
-    let lib_path = "test_libs/simple_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("simple_stream_lib.so");
 
     // Create executor and load library
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_stream_test")?;
 
     // Just try to create stream context
@@ -28,15 +23,10 @@ fn test_stream_creation_only() -> Result<()> {
 
 #[test]
 fn test_stream_buffer_handles() -> Result<()> {
-    let lib_path = "test_libs/simple_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("simple_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_stream_test")?;
 
     let mut stream = StreamContext::new(&executor, &module, NUM_STOCKS_ALIGNED)?;
@@ -67,15 +57,10 @@ fn test_stream_buffer_handles() -> Result<()> {
 
 #[test]
 fn test_stream_single_step() -> Result<()> {
-    let lib_path = "test_libs/simple_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("simple_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_stream_test")?;
 
     let mut stream = StreamContext::new(&executor, &module, NUM_STOCKS_ALIGNED)?;
@@ -136,15 +121,10 @@ fn test_stream_single_step() -> Result<()> {
 
 #[test]
 fn test_stream_single_step_unaligned() -> Result<()> {
-    let lib_path = "test_libs/simple_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("simple_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_stream_test")?;
 
     let mut stream = StreamContext::new(&executor, &module, NUM_STOCKS_UNALIGNED)?;
@@ -215,15 +195,10 @@ fn assert_slices_close(expected: &[f32], actual: &[f32], label: &str) {
 
 #[test]
 fn test_stream_state_serialize_restore_memory() -> Result<()> {
-    let lib_path = "test_libs/stateful_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Stateful streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("stateful_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("stateful_stream_test")?;
 
     for num_stocks in [NUM_STOCKS_ALIGNED, NUM_STOCKS_UNALIGNED] {
@@ -272,15 +247,10 @@ fn test_stream_state_serialize_restore_memory() -> Result<()> {
 
 #[test]
 fn test_stream_state_serialize_restore_file() -> Result<()> {
-    let lib_path = "test_libs/stateful_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Stateful streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("stateful_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("stateful_stream_test")?;
 
     let num_stocks = NUM_STOCKS_ALIGNED;
@@ -326,15 +296,10 @@ fn test_stream_state_serialize_restore_file() -> Result<()> {
 
 #[test]
 fn test_stream_state_serialize_restore_file_overwrite() -> Result<()> {
-    let lib_path = "test_libs/stateful_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Stateful streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("stateful_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("stateful_stream_test")?;
 
     let num_stocks = NUM_STOCKS_ALIGNED;
@@ -390,15 +355,10 @@ fn test_stream_state_serialize_restore_file_non_utf8_path() -> Result<()> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
-    let lib_path = "test_libs/stateful_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Stateful streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("stateful_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("stateful_stream_test")?;
 
     let num_stocks = NUM_STOCKS_ALIGNED;
@@ -426,15 +386,10 @@ fn test_stream_state_serialize_restore_file_non_utf8_path() -> Result<()> {
 
 #[test]
 fn test_stream_state_restore_errors() -> Result<()> {
-    let lib_path = "test_libs/stateful_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Stateful streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("stateful_stream_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("stateful_stream_test")?;
 
     // Truncated memory state should fail with StreamInitError
