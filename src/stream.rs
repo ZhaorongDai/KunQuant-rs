@@ -268,6 +268,12 @@ impl<'a> StreamContext<'a> {
     ///
     /// The written file can later be passed to [`StreamContext::from_state_file`]
     /// to restore the streaming context to this exact point in time.
+    ///
+    /// # Errors
+    ///
+    /// Returns `StreamSerializeError` if KunQuant serialization fails, `Io` for file errors,
+    /// or `InvalidArgument` if the path has no file name. Errors from state serialization are
+    /// propagated.
     pub fn serialize_states_to_file<P: AsRef<Path>>(&self, path: P) -> Result<()> {
         let bytes = self.serialize_states()?;
         let path = path.as_ref();
@@ -284,26 +290,26 @@ impl<'a> StreamContext<'a> {
         ));
         let temp_path = path.with_file_name(temp_file_name);
 
-        let mut file = match OpenOptions::new()
+        let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&temp_path)
-        {
-            Ok(file) => file,
-            Err(_) => return Err(KunQuantError::StreamSerializeError),
-        };
+            .open(&temp_path)?;
 
         let result = (|| -> std::io::Result<()> {
             file.write_all(&bytes)?;
             file.sync_all()?;
+            if let Ok(metadata) = std::fs::metadata(path) {
+                file.set_permissions(metadata.permissions())?;
+                file.sync_all()?;
+            }
             drop(file);
             std::fs::rename(&temp_path, path)?;
             Ok(())
         })();
 
-        if result.is_err() {
+        if let Err(error) = result {
             let _ = std::fs::remove_file(temp_path);
-            return Err(KunQuantError::StreamSerializeError);
+            return Err(KunQuantError::Io(error));
         };
 
         Ok(())

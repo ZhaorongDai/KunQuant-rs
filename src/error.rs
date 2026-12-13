@@ -138,6 +138,10 @@ pub enum KunQuantError {
     #[error("Failed to serialize stream states")]
     StreamSerializeError,
 
+    /// An input/output error occurred while accessing a stream state file.
+    #[error("State file I/O error: {0}")]
+    Io(#[from] std::io::Error),
+
     /// An invalid argument was passed to a KunQuant C API function.
     ///
     /// This error corresponds to `KUN_INVALID_ARGUMENT` or an invalid path/parameter.

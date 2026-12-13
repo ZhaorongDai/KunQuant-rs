@@ -351,6 +351,41 @@ fn test_stream_state_serialize_restore_file_overwrite() -> Result<()> {
 
 #[cfg(unix)]
 #[test]
+fn test_stream_state_file_permissions_preserved() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let lib_path = common::test_lib("stateful_stream_lib.so");
+    let executor = Executor::single_thread()?;
+    let library = Library::load(&lib_path)?;
+    let module = library.get_module("stateful_stream_test")?;
+
+    let num_stocks = NUM_STOCKS_ALIGNED;
+    let mut stream = StreamContext::new(&executor, &module, num_stocks)?;
+    for step in 0..8 {
+        let close: Vec<f32> = (0..num_stocks)
+            .map(|s| 50.0 + (step as f32) * 2.0 - (s as f32) * 0.1)
+            .collect();
+        stream.push_data("close", &close)?;
+        stream.run()?;
+    }
+
+    let state_file = std::env::temp_dir().join(format!(
+        "kunquant_rs_stream_state_permissions_{}.bin",
+        std::process::id()
+    ));
+    stream.serialize_states_to_file(&state_file)?;
+    std::fs::set_permissions(&state_file, std::fs::Permissions::from_mode(0o600))?;
+    stream.serialize_states_to_file(&state_file)?;
+
+    let mode = std::fs::metadata(&state_file)?.permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    std::fs::remove_file(&state_file)?;
+
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
 fn test_stream_state_serialize_restore_file_non_utf8_path() -> Result<()> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
@@ -410,12 +445,12 @@ fn test_stream_state_restore_errors() -> Result<()> {
     .expect("expected error for nonexistent state file");
     assert!(matches!(err, KunQuantError::StreamInitError));
 
-    // Serializing to an unwritable/nonexistent directory should fail with StreamSerializeError
+    // Serializing to an unwritable/nonexistent directory should fail with an IO error
     let stream = StreamContext::new(&executor, &module, NUM_STOCKS_ALIGNED)?;
     let err = stream
         .serialize_states_to_file("/nonexistent_kunquant_state_dir/state.bin")
         .expect_err("expected error for unwritable state file path");
-    assert!(matches!(err, KunQuantError::StreamSerializeError));
+    assert!(matches!(err, KunQuantError::Io(_)));
 
     Ok(())
 }
