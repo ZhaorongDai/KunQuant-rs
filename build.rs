@@ -141,6 +141,9 @@ fn main() {
         println!(
             "cargo:warning=KunRuntime not found; install KunQuant (`pip install KunQuant`) in the active Python environment, or set KUNQUANT_LIB_DIR / KUNQUANT_PYTHON"
         );
+        // This missing path makes Cargo retry runtime discovery on later builds.
+        let not_found = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("kunruntime-not-found");
+        println!("cargo:rerun-if-changed={}", not_found.display());
     }
 
     println!("cargo:rustc-link-lib=dylib=KunRuntime");
