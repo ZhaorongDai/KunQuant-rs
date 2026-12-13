@@ -95,9 +95,8 @@ fn discover_runtime(manifest_dir: &Path, library: &str) -> Option<(PathBuf, Opti
             return Some((explicit_dir, None));
         }
         println!(
-            "cargo:warning=KUNQUANT_LIB_DIR={} does not contain {}; continuing runtime discovery",
-            explicit_dir.display(),
-            library
+            "cargo:warning=KUNQUANT_LIB_DIR={:?} does not contain {}; continuing runtime discovery",
+            explicit_dir, library
         );
     }
 
@@ -124,8 +123,18 @@ fn main() {
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_else(|_| env::consts::OS.into());
     let library = runtime_library(&target_os);
 
-    if let Some((lib_dir, python)) = discover_runtime(&manifest_dir, library) {
+    let runtime = discover_runtime(&manifest_dir, library).and_then(|(lib_dir, python)| {
         let lib_dir = fs::canonicalize(&lib_dir).unwrap_or(lib_dir);
+        let path = lib_dir.to_string_lossy();
+        if path.contains('\n') || path.contains('\r') {
+            println!("cargo:warning=Ignoring KunRuntime directory with line break: {lib_dir:?}");
+            None
+        } else {
+            Some((lib_dir, python))
+        }
+    });
+
+    if let Some((lib_dir, python)) = runtime {
         println!("cargo:rustc-link-search=native={}", lib_dir.display());
         if target_os != "windows" {
             println!("cargo:rustc-link-arg=-Wl,-rpath,{}", lib_dir.display());
@@ -133,10 +142,12 @@ fn main() {
         println!("cargo:rustc-env=KUNQUANT_RUNTIME_DIR={}", lib_dir.display());
         println!("cargo:lib_dir={}", lib_dir.display());
         if let Some(python) = python {
-            println!(
-                "cargo:rustc-env=KUNQUANT_PYTHON={}",
-                python.to_string_lossy()
-            );
+            let python = python.to_string_lossy();
+            if python.contains('\n') || python.contains('\r') {
+                println!("cargo:warning=Ignoring KUNQUANT_PYTHON with line break: {python:?}");
+            } else {
+                println!("cargo:rustc-env=KUNQUANT_PYTHON={python}");
+            }
         }
     } else {
         println!(
