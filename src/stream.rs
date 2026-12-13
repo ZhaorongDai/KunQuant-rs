@@ -284,11 +284,16 @@ impl<'a> StreamContext<'a> {
         ));
         let temp_path = path.with_file_name(temp_file_name);
 
+        let mut file = match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)
+        {
+            Ok(file) => file,
+            Err(_) => return Err(KunQuantError::StreamSerializeError),
+        };
+
         let result = (|| -> std::io::Result<()> {
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&temp_path)?;
             file.write_all(&bytes)?;
             file.sync_all()?;
             drop(file);
