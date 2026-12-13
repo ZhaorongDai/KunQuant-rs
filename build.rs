@@ -125,6 +125,7 @@ fn main() {
     let library = runtime_library(&target_os);
 
     if let Some((lib_dir, python)) = discover_runtime(&manifest_dir, library) {
+        let lib_dir = fs::canonicalize(&lib_dir).unwrap_or(lib_dir);
         println!("cargo:rustc-link-search=native={}", lib_dir.display());
         if target_os != "windows" {
             println!("cargo:rustc-link-arg=-Wl,-rpath,{}", lib_dir.display());
