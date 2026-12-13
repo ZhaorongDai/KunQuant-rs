@@ -15,6 +15,7 @@ KunQuant-rs provides safe Rust bindings for [KunQuant](https://github.com/Menook
 - **Batch Computation**: Efficient batch processing of financial factors
 - **Multi-threading Support**: Both single-thread and multi-thread executors
 - **Streaming Computation**: Real-time factor calculation with low latency
+- **Stream State Persistence**: Serialize and restore streaming states via memory buffers or files (`kunCreateStreamEx` / `kunStreamSerializeStates`)
 - **Memory Safety**: Proper lifetime management and buffer handling
 
 ## Quick Start
@@ -31,7 +32,12 @@ This project depends on the `KunRuntime` library. Follow these steps to ensure p
    ```
    Replace `/path/to/KunQuant/runner` with the actual path to `libKunRuntime.so`.
 
-2. **Permanent configuration via `RUSTFLAGS`**:
+2. **Permanent configuration via `KUNQUANT_LIB_DIR` or `RUSTFLAGS`**:
+   ```bash
+   export KUNQUANT_LIB_DIR=/path/to/KunQuant/runner
+   cargo build
+   ```
+   Or using `RUSTFLAGS`:
    ```bash
    export RUSTFLAGS="-L /path/to/KunQuant/runner"
    cargo build
@@ -87,6 +93,8 @@ println!("Results: {:?}", output_data);
 - `Executor::single_thread()`: Create single-thread executor
 - `Executor::multi_thread(n)`: Create multi-thread executor with n threads
 - `Library::load(path)`: Load a factor library from file
+- `StreamContext::serialize_states()` / `StreamContext::from_state_bytes()`: Serialize and restore streaming states in memory
+- `StreamContext::serialize_states_to_file()` / `StreamContext::from_state_file()`: Serialize and restore streaming states via files
 
 ## Testing
 

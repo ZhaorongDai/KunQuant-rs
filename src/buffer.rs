@@ -137,7 +137,7 @@ impl BufferNameMap {
     /// # Arguments
     ///
     /// * `name` - The buffer name as defined in the factor module. Can be any
-    ///           type that implements `AsRef<str>` (e.g., `&str`, `String`, etc.)
+    ///   type that implements `AsRef<str>` (e.g., `&str`, `String`, etc.)
     /// * `buffer` - Mutable slice containing the buffer data
     ///
     /// # Returns

@@ -81,8 +81,8 @@ impl Executor {
     /// # Arguments
     ///
     /// * `num_threads` - Number of worker threads to create. Should typically match
-    ///                   the number of CPU cores for optimal performance. Values
-    ///                   less than 1 will result in creation failure.
+    ///   the number of CPU cores for optimal performance. Values
+    ///   less than 1 will result in creation failure.
     ///
     /// # Returns
     ///

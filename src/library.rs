@@ -37,7 +37,7 @@ impl Library {
     /// # Arguments
     ///
     /// * `path` - Path to the compiled library file. Can be any type that implements
-    ///           `AsRef<str>` (e.g., `&str`, `String`, `PathBuf`, etc.)
+    ///   `AsRef<str>` (e.g., `&str`, `String`, `PathBuf`, etc.)
     ///
     /// # Returns
     ///
@@ -106,7 +106,7 @@ impl Library {
     /// # Arguments
     ///
     /// * `name` - The name of the module as defined during compilation. Can be any
-    ///           type that implements `AsRef<str>` (e.g., `&str`, `String`, etc.)
+    ///   type that implements `AsRef<str>` (e.g., `&str`, `String`, etc.)
     ///
     /// # Returns
     ///
@@ -145,7 +145,7 @@ impl Library {
     ///
     /// The returned `Module` maintains a reference to the parent `Library`,
     /// ensuring the library remains loaded for the module's lifetime.
-    pub fn get_module<N: AsRef<str>>(&self, name: N) -> Result<Module> {
+    pub fn get_module<N: AsRef<str>>(&self, name: N) -> Result<Module<'_>> {
         let name_str = name.as_ref();
         let c_name = CString::new(name_str)?;
 
