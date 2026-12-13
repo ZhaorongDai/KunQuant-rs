@@ -92,7 +92,7 @@ pub mod library;
 pub mod stream;
 
 // Re-export main types for convenience
-pub use batch::{run_graph, BatchParams};
+pub use batch::{BatchParams, run_graph};
 pub use buffer::BufferNameMap;
 pub use error::{KunQuantError, Result};
 pub use executor::Executor;
