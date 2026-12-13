@@ -8,6 +8,7 @@ categories = ["api-bindings"]
 description = "Rust bindings for KunQuant financial factor computation library"
 license = "MIT"
 repository = "https://github.com/ZhaorongDai/KunQuant_rust_api"
+links = "KunRuntime"
 
 [lib]
 name = "kunquant_rs"
