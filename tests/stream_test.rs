@@ -384,6 +384,46 @@ fn test_stream_state_serialize_restore_file_overwrite() -> Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn test_stream_state_serialize_restore_file_non_utf8_path() -> Result<()> {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let lib_path = "test_libs/stateful_stream_lib.so";
+    if !Path::new(lib_path).exists() {
+        panic!(
+            "Stateful streaming test library not found. Please run 'python generate_test_factor.py' first"
+        );
+    }
+
+    let executor = Executor::single_thread()?;
+    let library = Library::load(lib_path)?;
+    let module = library.get_module("stateful_stream_test")?;
+
+    let num_stocks = NUM_STOCKS_ALIGNED;
+    let mut original = StreamContext::new(&executor, &module, num_stocks)?;
+    for step in 0..8 {
+        let close: Vec<f32> = (0..num_stocks)
+            .map(|s| 50.0 + (step as f32) * 2.0 - (s as f32) * 0.1)
+            .collect();
+        original.push_data("close", &close)?;
+        original.run()?;
+    }
+
+    let mut file_name = b"kunquant_rs_state_\xff_".to_vec();
+    file_name.extend_from_slice(std::process::id().to_string().as_bytes());
+    file_name.extend_from_slice(b".bin");
+    let state_file = std::env::temp_dir().join(OsStr::from_bytes(&file_name));
+
+    original.serialize_states_to_file(&state_file)?;
+    let restored = StreamContext::from_state_file(&executor, &module, num_stocks, &state_file)?;
+    assert_eq!(restored.serialize_states()?, original.serialize_states()?);
+    std::fs::remove_file(&state_file).expect("failed to remove checkpoint file");
+
+    Ok(())
+}
+
 #[test]
 fn test_stream_state_restore_errors() -> Result<()> {
     let lib_path = "test_libs/stateful_stream_lib.so";

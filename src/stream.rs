@@ -12,6 +12,23 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static STATE_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
+fn path_to_cstring(path: &Path) -> Result<CString> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        Ok(CString::new(path.as_os_str().as_bytes())?)
+    }
+    #[cfg(not(unix))]
+    {
+        let path_str = path
+            .to_str()
+            .ok_or_else(|| KunQuantError::InvalidArgument {
+                message: "State file path is not valid UTF-8".to_string(),
+            })?;
+        Ok(CString::new(path_str)?)
+    }
+}
+
 /// A streaming computation context for real-time factor calculation.
 ///
 /// `StreamContext` provides an interface for real-time factor computation using KunQuant's
@@ -108,15 +125,10 @@ impl<'a> StreamContext<'a> {
         path: P,
     ) -> Result<Self> {
         let path_ref = path.as_ref();
-        let path_str = path_ref
-            .to_str()
-            .ok_or_else(|| KunQuantError::InvalidArgument {
-                message: "State file path is not valid UTF-8".to_string(),
-            })?;
+        let c_path = path_to_cstring(path_ref)?;
         if !path_ref.exists() {
             return Err(KunQuantError::StreamInitError);
         }
-        let c_path = CString::new(path_str)?;
 
         let extra_args = ffi::KunStreamExtraArgs {
             version: ffi::KUN_API_VERSION,
