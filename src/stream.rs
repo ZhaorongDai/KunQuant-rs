@@ -4,10 +4,13 @@ use crate::ffi;
 use crate::library::Module;
 use std::collections::HashMap;
 use std::ffi::CString;
-use std::fs::File;
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::raw::c_char;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static STATE_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// A streaming computation context for real-time factor calculation.
 ///
@@ -262,11 +265,18 @@ impl<'a> StreamContext<'a> {
                 message: "State file path must have a file name".to_string(),
             })?;
         let mut temp_file_name = file_name.to_os_string();
-        temp_file_name.push(format!(".tmp.{}", std::process::id()));
+        temp_file_name.push(format!(
+            ".tmp.{}.{}",
+            std::process::id(),
+            STATE_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
         let temp_path = path.with_file_name(temp_file_name);
 
         let result = (|| -> std::io::Result<()> {
-            let mut file = File::create(&temp_path)?;
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temp_path)?;
             file.write_all(&bytes)?;
             file.sync_all()?;
             drop(file);
