@@ -1,13 +1,15 @@
 [package]
 name = "kunquant_rs"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 authors = ["ZhaorongDai"]
 keywords = ["finance", "quant", "trading", "factors", "rust"]
 categories = ["api-bindings"]
 description = "Rust bindings for KunQuant financial factor computation library"
 license = "MIT"
-repository = "https://github.com/ZhaorongDai/KunQuant_rust_api"
+repository = "https://github.com/ZhaorongDai/KunQuant-rs"
+documentation = "https://docs.rs/kunquant_rs"
+readme = "README.md"
 links = "KunRuntime"
 
 [lib]
