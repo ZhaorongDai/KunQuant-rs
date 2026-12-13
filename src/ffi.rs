@@ -8,6 +8,54 @@ pub type KunModuleHandle = *mut c_void;
 pub type KunBufferNameMapHandle = *mut c_void;
 pub type KunStreamContextHandle = *mut c_void;
 
+/// KunQuant C API version for `KunStreamExtraArgs::version`.
+pub const KUN_API_VERSION: size_t = 1;
+
+/// State buffer initialization / serialization kind.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types)]
+pub enum KunStateBufferKind {
+    KUN_INIT_NONE = 0,
+    KUN_INIT_FILE = 1,
+    KUN_INIT_MEMORY = 2,
+}
+
+/// Status code returned by extended KunQuant C API functions.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types)]
+pub enum KunStatus {
+    KUN_SUCCESS = 0,
+    KUN_INIT_ERROR = 1,
+    KUN_INVALID_ARGUMENT = 2,
+}
+
+/// Memory buffer descriptor inside `KunStreamInit`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct KunStreamMemoryInit {
+    pub buffer: *const c_char,
+    pub size: size_t,
+}
+
+/// Union holding either a file path or a memory buffer for stream state restoration.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union KunStreamInit {
+    pub path: *const c_char,
+    pub memory: KunStreamMemoryInit,
+}
+
+/// Extra arguments passed to `kunCreateStreamEx`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct KunStreamExtraArgs {
+    pub version: size_t,
+    pub init_kind: KunStateBufferKind,
+    pub init: KunStreamInit,
+}
+
 #[link(name = "KunRuntime")]
 unsafe extern "C" {
     // Executor management
@@ -44,10 +92,25 @@ unsafe extern "C" {
         num_stocks: size_t,
     ) -> KunStreamContextHandle;
 
+    pub fn kunCreateStreamEx(
+        exec: KunExecutorHandle,
+        m: KunModuleHandle,
+        num_stocks: size_t,
+        extra_args: *const KunStreamExtraArgs,
+        out_handle: *mut KunStreamContextHandle,
+    ) -> KunStatus;
+
+    pub fn kunStreamSerializeStates(
+        context: KunStreamContextHandle,
+        dump_kind: KunStateBufferKind,
+        path_or_buffer: *mut c_char,
+        size: *mut size_t,
+    ) -> KunStatus;
+
     pub fn kunQueryBufferHandle(context: KunStreamContextHandle, name: *const c_char) -> size_t;
 
     pub fn kunStreamGetCurrentBuffer(context: KunStreamContextHandle, handle: size_t)
-    -> *const f32;
+        -> *const f32;
 
     pub fn kunStreamPushData(context: KunStreamContextHandle, handle: size_t, buffer: *const f32);
 

@@ -1,6 +1,7 @@
-use kunquant_rs::{BatchParams, BufferNameMap, Executor, Library, Result, run_graph};
+mod common;
+
+use kunquant_rs::{run_graph, BatchParams, BufferNameMap, Executor, Library, Result};
 use rand::Rng;
-use std::path::Path;
 
 const NUM_STOCKS: usize = 1; // TS memory layout
 const NUM_TIME: usize = 100;
@@ -41,12 +42,11 @@ fn generate_stock_data() -> (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, V
 
 #[test]
 fn test_alpha001_factor() -> Result<()> {
-    // Check if test library exists
-    let lib_path = "test_libs/alpha001_lib.so";
+    let lib_path = common::test_lib("alpha001_lib.so");
 
     // Create executor and load library
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("alpha001_test")?;
 
     // Generate stock data
@@ -121,13 +121,10 @@ fn test_alpha001_factor() -> Result<()> {
 
 #[test]
 fn test_alpha001_partial_range() -> Result<()> {
-    let lib_path = "test_libs/alpha001_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!("Alpha001 library not found. Please run 'python generate_test_factor.py' first");
-    }
+    let lib_path = common::test_lib("alpha001_lib.so");
 
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("alpha001_test")?;
 
     // Generate stock data

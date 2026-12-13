@@ -4,6 +4,30 @@ use crate::ffi;
 use crate::library::Module;
 use std::collections::HashMap;
 use std::ffi::CString;
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::os::raw::c_char;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static STATE_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn path_to_cstring(path: &Path) -> Result<CString> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        Ok(CString::new(path.as_os_str().as_bytes())?)
+    }
+    #[cfg(not(unix))]
+    {
+        let path_str = path
+            .to_str()
+            .ok_or_else(|| KunQuantError::InvalidArgument {
+                message: "State file path is not valid UTF-8".to_string(),
+            })?;
+        Ok(CString::new(path_str)?)
+    }
+}
 
 /// A streaming computation context for real-time factor calculation.
 ///
@@ -83,6 +107,216 @@ impl<'a> StreamContext<'a> {
         })
     }
 
+    /// Creates a streaming context restored from a serialized state file.
+    ///
+    /// Uses `kunCreateStreamEx` with `KUN_INIT_FILE` to restore internal buffers
+    /// and operator states previously saved by [`StreamContext::serialize_states_to_file`].
+    /// Restore with the same factor module and `num_stocks` used to save the state.
+    ///
+    /// # Arguments
+    ///
+    /// * `executor` - Reference to the KunQuant executor
+    /// * `module` - Reference to the compiled streaming factor module
+    /// * `num_stocks` - Number of stocks (must match the serialized state)
+    /// * `path` - Path to the serialized stream state file
+    pub fn from_state_file<P: AsRef<Path>>(
+        executor: &'a Executor,
+        module: &'a Module<'a>,
+        num_stocks: usize,
+        path: P,
+    ) -> Result<Self> {
+        let path_ref = path.as_ref();
+        let c_path = path_to_cstring(path_ref)?;
+        if !path_ref.exists() {
+            return Err(KunQuantError::StreamInitError);
+        }
+
+        let extra_args = ffi::KunStreamExtraArgs {
+            version: ffi::KUN_API_VERSION,
+            init_kind: ffi::KunStateBufferKind::KUN_INIT_FILE,
+            init: ffi::KunStreamInit {
+                path: c_path.as_ptr(),
+            },
+        };
+
+        Self::create_ex(executor, module, num_stocks, &extra_args)
+    }
+
+    /// Creates a streaming context restored from an in-memory serialized state buffer.
+    ///
+    /// Uses `kunCreateStreamEx` with `KUN_INIT_MEMORY` to restore internal buffers
+    /// and operator states previously saved by [`StreamContext::serialize_states`].
+    /// Restore with the same factor module and `num_stocks` used to save the state.
+    ///
+    /// # Arguments
+    ///
+    /// * `executor` - Reference to the KunQuant executor
+    /// * `module` - Reference to the compiled streaming factor module
+    /// * `num_stocks` - Number of stocks (must match the serialized state)
+    /// * `state` - Byte slice containing the serialized stream state
+    pub fn from_state_bytes(
+        executor: &'a Executor,
+        module: &'a Module<'a>,
+        num_stocks: usize,
+        state: &[u8],
+    ) -> Result<Self> {
+        let extra_args = ffi::KunStreamExtraArgs {
+            version: ffi::KUN_API_VERSION,
+            init_kind: ffi::KunStateBufferKind::KUN_INIT_MEMORY,
+            init: ffi::KunStreamInit {
+                memory: ffi::KunStreamMemoryInit {
+                    buffer: state.as_ptr() as *const c_char,
+                    size: state.len(),
+                },
+            },
+        };
+
+        Self::create_ex(executor, module, num_stocks, &extra_args)
+    }
+
+    fn create_ex(
+        executor: &'a Executor,
+        module: &'a Module<'a>,
+        num_stocks: usize,
+        extra_args: &ffi::KunStreamExtraArgs,
+    ) -> Result<Self> {
+        let mut handle: ffi::KunStreamContextHandle = std::ptr::null_mut();
+        let status = unsafe {
+            ffi::kunCreateStreamEx(
+                executor.handle(),
+                module.handle(),
+                num_stocks,
+                extra_args,
+                &mut handle,
+            )
+        };
+
+        match status {
+            ffi::KunStatus::KUN_SUCCESS => {
+                if handle.is_null() {
+                    return Err(KunQuantError::StreamCreationFailed);
+                }
+                Ok(StreamContext {
+                    handle,
+                    num_stocks,
+                    _executor: executor,
+                    _module: module,
+                    buffer_handles: HashMap::new(),
+                })
+            }
+            ffi::KunStatus::KUN_INIT_ERROR => Err(KunQuantError::StreamInitError),
+            ffi::KunStatus::KUN_INVALID_ARGUMENT => Err(KunQuantError::InvalidArgument {
+                message: "Invalid arguments for kunCreateStreamEx".to_string(),
+            }),
+        }
+    }
+
+    /// Serializes the current stream states into an in-memory byte vector.
+    ///
+    /// The returned bytes can later be passed to [`StreamContext::from_state_bytes`]
+    /// to restore the streaming context to this exact point in time.
+    pub fn serialize_states(&self) -> Result<Vec<u8>> {
+        if self.handle.is_null() {
+            return Err(KunQuantError::NullPointer);
+        }
+
+        let mut size: usize = 0;
+        let status = unsafe {
+            ffi::kunStreamSerializeStates(
+                self.handle,
+                ffi::KunStateBufferKind::KUN_INIT_MEMORY,
+                std::ptr::null_mut(),
+                &mut size,
+            )
+        };
+
+        match status {
+            ffi::KunStatus::KUN_SUCCESS => return Ok(Vec::new()),
+            ffi::KunStatus::KUN_INIT_ERROR => {}
+            ffi::KunStatus::KUN_INVALID_ARGUMENT => {
+                return Err(KunQuantError::InvalidArgument {
+                    message: "Invalid arguments for kunStreamSerializeStates".to_string(),
+                });
+            }
+        }
+
+        let mut buffer = vec![0u8; size];
+        let mut written_size = size;
+        let status = unsafe {
+            ffi::kunStreamSerializeStates(
+                self.handle,
+                ffi::KunStateBufferKind::KUN_INIT_MEMORY,
+                buffer.as_mut_ptr() as *mut c_char,
+                &mut written_size,
+            )
+        };
+
+        match status {
+            ffi::KunStatus::KUN_SUCCESS => {
+                buffer.truncate(written_size);
+                Ok(buffer)
+            }
+            ffi::KunStatus::KUN_INIT_ERROR => Err(KunQuantError::StreamSerializeError),
+            ffi::KunStatus::KUN_INVALID_ARGUMENT => Err(KunQuantError::InvalidArgument {
+                message: "Invalid arguments for kunStreamSerializeStates".to_string(),
+            }),
+        }
+    }
+
+    /// Serializes the current stream states to a file on disk.
+    ///
+    /// The file is written atomically using a temporary file and rename, so an existing
+    /// checkpoint is not lost if writing the new state fails.
+    ///
+    /// The written file can later be passed to [`StreamContext::from_state_file`]
+    /// to restore the streaming context to this exact point in time.
+    ///
+    /// # Errors
+    ///
+    /// Returns `StreamSerializeError` if KunQuant serialization fails, `Io` for file errors,
+    /// or `InvalidArgument` if the path has no file name. Errors from state serialization are
+    /// propagated.
+    pub fn serialize_states_to_file<P: AsRef<Path>>(&self, path: P) -> Result<()> {
+        let bytes = self.serialize_states()?;
+        let path = path.as_ref();
+        let file_name = path
+            .file_name()
+            .ok_or_else(|| KunQuantError::InvalidArgument {
+                message: "State file path must have a file name".to_string(),
+            })?;
+        let mut temp_file_name = file_name.to_os_string();
+        temp_file_name.push(format!(
+            ".tmp.{}.{}",
+            std::process::id(),
+            STATE_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let temp_path = path.with_file_name(temp_file_name);
+
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)?;
+
+        let result = (|| -> std::io::Result<()> {
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            if let Ok(metadata) = std::fs::metadata(path) {
+                file.set_permissions(metadata.permissions())?;
+                file.sync_all()?;
+            }
+            drop(file);
+            std::fs::rename(&temp_path, path)?;
+            Ok(())
+        })();
+
+        if let Err(error) = result {
+            let _ = std::fs::remove_file(temp_path);
+            return Err(KunQuantError::Io(error));
+        };
+
+        Ok(())
+    }
+
     /// Retrieves the buffer handle for a named input or output buffer.
     ///
     /// Buffer handles are used internally by KunQuant to efficiently identify and access
@@ -92,7 +326,7 @@ impl<'a> StreamContext<'a> {
     /// # Arguments
     ///
     /// * `name` - The name of the buffer as defined in the factor module. Can be any type
-    ///           that implements `AsRef<str>` (e.g., `&str`, `String`, etc.)
+    ///   that implements `AsRef<str>` (e.g., `&str`, `String`, etc.)
     ///
     /// # Returns
     ///

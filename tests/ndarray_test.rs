@@ -1,7 +1,8 @@
-use kunquant_rs::{BatchParams, BufferNameMap, Executor, Library, Result, run_graph};
-use ndarray::{Array3, Axis, s};
+mod common;
+
+use kunquant_rs::{run_graph, BatchParams, BufferNameMap, Executor, Library, Result};
+use ndarray::{s, Array3, Axis};
 use rand::prelude::*;
-use std::path::Path;
 
 /// 创建随机的3D输入数据 [num_stock, num_time, num_factors]
 fn create_random_input_data(num_stock: usize, num_time: usize, num_factors: usize) -> Array3<f32> {
@@ -378,11 +379,7 @@ fn kunquant_buffer_to_ndarray(buffer: &[f32], num_stock: usize, num_time: usize)
 fn test_kunquant_alpha001_with_ndarray() -> Result<()> {
     println!("🧪 Testing KunQuant Alpha001 factor computation with ndarray format...");
 
-    // 检查测试库是否存在
-    let lib_path = "test_libs/alpha001_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!("Alpha001 library not found. Please run 'python generate_test_factor.py' first");
-    }
+    let lib_path = common::test_lib("alpha001_lib.so");
 
     // 设置参数
     let num_stock = 8; // KunQuant要求股票数量是8的倍数
@@ -405,7 +402,7 @@ fn test_kunquant_alpha001_with_ndarray() -> Result<()> {
 
     // 步骤3: 创建KunQuant执行器和库
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("alpha001_test")?;
 
     // 步骤4: 设置缓冲区映射
@@ -514,11 +511,7 @@ fn test_kunquant_alpha001_with_ndarray() -> Result<()> {
 fn test_ndarray_batch_factor_computation() -> Result<()> {
     println!("🧪 Testing batch factor computation with ndarray format...");
 
-    // 检查测试库是否存在
-    let lib_path = "test_libs/simple_test_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!("Simple test library not found. Please run 'python generate_test_factor.py' first");
-    }
+    let lib_path = common::test_lib("simple_test_lib.so");
 
     // 设置参数
     let num_stock = 16; // 测试更多股票
@@ -545,7 +538,7 @@ fn test_ndarray_batch_factor_computation() -> Result<()> {
 
     // 步骤3: 执行计算 (input * 3)
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_test")?;
 
     let mut buffers = BufferNameMap::new()?;

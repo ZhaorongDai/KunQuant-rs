@@ -44,6 +44,22 @@ def create_simple_stream_factor():
 
     return Function(builder.ops)
 
+def create_stateful_stream_factor():
+    """Create a stateful streaming factor (windowed avg + stddev + ts_rank) for state persistence tests"""
+    from KunQuant.ops import WindowedAvg, WindowedStddev, TsRank
+
+    builder = Builder()
+    with builder:
+        close = Input("close")
+        avg5 = WindowedAvg(close, 5)
+        std5 = WindowedStddev(close, 5)
+        tsrank5 = TsRank(close, 5)
+        Output(avg5, "avg5")
+        Output(std5, "std5")
+        Output(tsrank5, "tsrank5")
+
+    return Function(builder.ops)
+
 def create_alpha001_factor():
     """Create Alpha001 factor from predefined library"""
     from KunQuant.predefined import Alpha101
@@ -121,6 +137,21 @@ def main():
 
     print(f"Simple streaming library compiled successfully!")
     print(f"Library path: {simple_stream_lib_path}.so")
+
+    # Generate stateful streaming factor
+    print("\nGenerating stateful streaming factor...")
+    stateful_stream_factor = create_stateful_stream_factor()
+    print("Stateful streaming factor expression:")
+    print(stateful_stream_factor)
+
+    stateful_stream_lib_path = os.path.join(test_libs_dir, "stateful_stream_lib")
+    stateful_stream_lib = cfake.compileit([
+        ("stateful_stream_test", stateful_stream_factor,
+         KunCompilerConfig(input_layout="TS", output_layout="STREAM"))
+    ], stateful_stream_lib_path, cfake.CppCompilerConfig())
+
+    print(f"Stateful streaming library compiled successfully!")
+    print(f"Library path: {stateful_stream_lib_path}.so")
 
     print("\nTest libraries generated successfully!")
     print("You can now run the Rust tests.")

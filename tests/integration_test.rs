@@ -1,8 +1,9 @@
+mod common;
+
 use kunquant_rs::{
-    BatchParams, BufferNameMap, Executor, Library, Result, StreamContext, run_graph,
+    run_graph, BatchParams, BufferNameMap, Executor, Library, Result, StreamContext,
 };
 use rand::Rng;
-use std::path::Path;
 
 const NUM_STOCKS: usize = 8;
 const NUM_TIME: usize = 100;
@@ -14,15 +15,11 @@ fn generate_random_data(size: usize) -> Vec<f32> {
 
 #[test]
 fn test_simple_factor_batch() -> Result<()> {
-    // Check if test library exists
-    let lib_path = "test_libs/simple_test_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!("Test library not found. Please run 'python generate_test_factor.py' first");
-    }
+    let lib_path = common::test_lib("simple_test_lib.so");
 
     // Create executor and load library
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_test")?;
 
     // Prepare input data
@@ -59,17 +56,11 @@ fn test_simple_factor_batch() -> Result<()> {
 
 #[test]
 fn test_simple_factor_stream() -> Result<()> {
-    // Check if streaming test library exists
-    let lib_path = "test_libs/simple_stream_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!(
-            "Streaming test library not found. Please run 'python generate_test_factor.py' first"
-        );
-    }
+    let lib_path = common::test_lib("simple_stream_lib.so");
 
     // Create executor and load library
     let executor = Executor::single_thread()?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_stream_test")?;
 
     // Create stream context
@@ -130,14 +121,11 @@ fn test_simple_factor_stream() -> Result<()> {
 
 #[test]
 fn test_multi_thread_executor() -> Result<()> {
-    let lib_path = "test_libs/simple_test_lib.so";
-    if !Path::new(lib_path).exists() {
-        panic!("Test library not found. Please run 'python generate_test_factor.py' first");
-    }
+    let lib_path = common::test_lib("simple_test_lib.so");
 
     // Create multi-thread executor
     let executor = Executor::multi_thread(4)?;
-    let library = Library::load(lib_path)?;
+    let library = Library::load(&lib_path)?;
     let module = library.get_module("simple_test")?;
 
     // Prepare data

@@ -123,6 +123,31 @@ pub enum KunQuantError {
     #[error("Stream context creation failed")]
     StreamCreationFailed,
 
+    /// Failed to initialize a streaming context from serialized state.
+    ///
+    /// This error corresponds to `KUN_INIT_ERROR` from `kunCreateStreamEx` and
+    /// occurs when the provided state file or memory buffer cannot be read or
+    /// does not match the module/stock configuration.
+    #[error("Failed to initialize stream context from serialized state")]
+    StreamInitError,
+
+    /// Failed to serialize streaming context states.
+    ///
+    /// This error corresponds to `KUN_INIT_ERROR` from `kunStreamSerializeStates`
+    /// and occurs when writing to the target file or memory buffer fails.
+    #[error("Failed to serialize stream states")]
+    StreamSerializeError,
+
+    /// An input/output error occurred while accessing a stream state file.
+    #[error("State file I/O error: {0}")]
+    Io(#[from] std::io::Error),
+
+    /// An invalid argument was passed to a KunQuant C API function.
+    ///
+    /// This error corresponds to `KUN_INVALID_ARGUMENT` or an invalid path/parameter.
+    #[error("Invalid argument: {message}")]
+    InvalidArgument { message: String },
+
     /// The requested buffer handle was not found in the streaming context.
     ///
     /// This error occurs when trying to access a buffer that hasn't been
