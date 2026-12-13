@@ -325,6 +325,66 @@ fn test_stream_state_serialize_restore_file() -> Result<()> {
 }
 
 #[test]
+fn test_stream_state_serialize_restore_file_overwrite() -> Result<()> {
+    let lib_path = "test_libs/stateful_stream_lib.so";
+    if !Path::new(lib_path).exists() {
+        panic!(
+            "Stateful streaming test library not found. Please run 'python generate_test_factor.py' first"
+        );
+    }
+
+    let executor = Executor::single_thread()?;
+    let library = Library::load(lib_path)?;
+    let module = library.get_module("stateful_stream_test")?;
+
+    let num_stocks = NUM_STOCKS_ALIGNED;
+    let mut original = StreamContext::new(&executor, &module, num_stocks)?;
+
+    for step in 0..8 {
+        let close: Vec<f32> = (0..num_stocks)
+            .map(|s| 50.0 + (step as f32) * 2.0 - (s as f32) * 0.1)
+            .collect();
+        original.push_data("close", &close)?;
+        original.run()?;
+    }
+
+    let state_file = std::env::temp_dir().join(format!(
+        "kunquant_rs_stream_state_atomic_{}.bin",
+        std::process::id()
+    ));
+    original.serialize_states_to_file(&state_file)?;
+
+    for step in 8..14 {
+        let close: Vec<f32> = (0..num_stocks)
+            .map(|s| 60.0 + ((step * 11 + s * 5) % 31) as f32 * 0.5)
+            .collect();
+        original.push_data("close", &close)?;
+        original.run()?;
+    }
+
+    let second_state = original.serialize_states()?;
+    original.serialize_states_to_file(&state_file)?;
+
+    let temp_prefix = format!("{}.tmp.", state_file.file_name().unwrap().to_string_lossy());
+    assert!(
+        !std::fs::read_dir(state_file.parent().unwrap())
+            .expect("failed to read checkpoint directory")
+            .filter_map(std::result::Result::ok)
+            .any(|entry| entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(&temp_prefix)),
+        "temporary checkpoint file was not removed"
+    );
+
+    let restored = StreamContext::from_state_file(&executor, &module, num_stocks, &state_file)?;
+    assert_eq!(restored.serialize_states()?, second_state);
+    std::fs::remove_file(&state_file).expect("failed to remove checkpoint file");
+
+    Ok(())
+}
+
+#[test]
 fn test_stream_state_restore_errors() -> Result<()> {
     let lib_path = "test_libs/stateful_stream_lib.so";
     if !Path::new(lib_path).exists() {

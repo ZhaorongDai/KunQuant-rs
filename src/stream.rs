@@ -4,6 +4,8 @@ use crate::ffi;
 use crate::library::Module;
 use std::collections::HashMap;
 use std::ffi::CString;
+use std::fs::File;
+use std::io::Write;
 use std::os::raw::c_char;
 use std::path::Path;
 
@@ -246,37 +248,38 @@ impl<'a> StreamContext<'a> {
 
     /// Serializes the current stream states to a file on disk.
     ///
+    /// The file is written atomically using a temporary file and rename, so an existing
+    /// checkpoint is not lost if writing the new state fails.
+    ///
     /// The written file can later be passed to [`StreamContext::from_state_file`]
     /// to restore the streaming context to this exact point in time.
     pub fn serialize_states_to_file<P: AsRef<Path>>(&self, path: P) -> Result<()> {
-        if self.handle.is_null() {
-            return Err(KunQuantError::NullPointer);
-        }
-
-        let path_str = path
-            .as_ref()
-            .to_str()
+        let bytes = self.serialize_states()?;
+        let path = path.as_ref();
+        let file_name = path
+            .file_name()
             .ok_or_else(|| KunQuantError::InvalidArgument {
-                message: "State file path is not valid UTF-8".to_string(),
+                message: "State file path must have a file name".to_string(),
             })?;
-        let c_path = CString::new(path_str)?;
+        let mut temp_file_name = file_name.to_os_string();
+        temp_file_name.push(format!(".tmp.{}", std::process::id()));
+        let temp_path = path.with_file_name(temp_file_name);
 
-        let status = unsafe {
-            ffi::kunStreamSerializeStates(
-                self.handle,
-                ffi::KunStateBufferKind::KUN_INIT_FILE,
-                c_path.as_ptr() as *mut c_char,
-                std::ptr::null_mut(),
-            )
+        let result = (|| -> std::io::Result<()> {
+            let mut file = File::create(&temp_path)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&temp_path, path)?;
+            Ok(())
+        })();
+
+        if result.is_err() {
+            let _ = std::fs::remove_file(temp_path);
+            return Err(KunQuantError::StreamSerializeError);
         };
 
-        match status {
-            ffi::KunStatus::KUN_SUCCESS => Ok(()),
-            ffi::KunStatus::KUN_INIT_ERROR => Err(KunQuantError::StreamSerializeError),
-            ffi::KunStatus::KUN_INVALID_ARGUMENT => Err(KunQuantError::InvalidArgument {
-                message: "Invalid arguments for kunStreamSerializeStates".to_string(),
-            }),
-        }
+        Ok(())
     }
 
     /// Retrieves the buffer handle for a named input or output buffer.
